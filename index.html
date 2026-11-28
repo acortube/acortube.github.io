@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Acortube</title>
+<meta name="description" content="링크만 붙여 넣으면 유튜브 영상과 음악을 받아 주는 무료 다운로더. Windows, macOS, 안드로이드.">
+<meta property="og:title" content="Acortube">
+<meta property="og:description" content="링크 붙여 넣고, 고르고, 받기 끝. 무료 오픈 소스 유튜브 다운로더.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://acortube.github.io/">
+<meta property="og:image" content="https://acortube.github.io/images/trailer-poster.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://acortube.github.io/">
+<link rel="icon" href="images/acortube.png" type="image/png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<style>
+  :root {
+    /* Acortube app colors: dark background, red accent */
+    --bg: #141518;
+    --panel: #1d1f24;
+    --panel-2: #272a31;
+    --line: #3b404b;
+    --text: #e8e9ec;
+    --muted: #9aa0aa;
+    --red: #ff4d4f;
+    --red-dark: #6a1c1e;
+    --red-text: #ff7b7d;
+    --red-soft: #3a2225;
+    /* Borrowed from the FORMAT_hyun character */
+    --mint: #00ffc6;
+    --yellow: #f2f56e;
+    --green: #2bff00;
+    --pixel: "Galmuri11", "Consolas", ui-monospace, monospace;
+    --shadow: 4px 4px 0 rgba(0,0,0,0.6);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--pixel);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    background-image:
+      linear-gradient(rgba(255,77,79,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,77,79,0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+    overflow-x: hidden;
+  }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+  code { font-family: var(--pixel); color: var(--yellow); background: rgba(242,245,110,0.08); padding: 0 5px; }
+
+  /* ───────── Top bar ───────── */
+  nav {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 10px 24px;
+    background: rgba(20,21,24,0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 3px solid var(--line);
+  }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); font-size: 15px; }
+  .logo img { width: 26px; height: 26px; }
+  nav ul { display: flex; gap: 18px; list-style: none; }
+  nav ul a { color: var(--muted); font-size: 13px; transition: color .2s; }
+  nav ul a:hover { color: var(--red-text); }
+  .lang { display: flex; border: 2px solid var(--line); flex-shrink: 0; }
+  .lang button { font-size: 12px; color: var(--muted); padding: 4px 10px; }
+  .lang button + button { border-left: 2px solid var(--line); }
+  .lang button:hover { color: var(--red-text); }
+  .lang button[aria-pressed="true"] { background: var(--red); color: #fff; font-weight: 700; }
+  .lang button:focus-visible { outline: 2px dashed var(--red); outline-offset: 2px; }
+
+  /* Scroll progress, styled as a download bar */
+  .dl {
+    position: sticky; top: 49px; z-index: 19;
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 24px;
+    background: rgba(20,21,24,0.92);
+    border-bottom: 1px solid var(--line);
+  }
+  .dl-label { font-size: 11px; color: var(--red-text); min-width: 128px; white-space: nowrap; }
+  .dl-label.done { color: var(--mint); }
+  .dl-track { flex: 1; height: 8px; background: var(--panel-2); border: 2px solid var(--line); }
+  .dl-fill { height: 100%; width: 0; background: var(--red); transition: width .1s; }
+  .dl-fill.done { background: var(--mint); }
+
+  main { max-width: 1000px; margin: 0 auto; padding: 0 24px; }
+  section { padding: 90px 0 0; scroll-margin-top: 90px; }
+  .stage { font-size: 13px; color: var(--muted); letter-spacing: 1px; }
+  h2 { font-size: 24px; color: var(--red-text); margin: 4px 0 22px; }
+  .lead { color: var(--muted); margin: -10px 0 24px; font-size: 15px; }
+
+  .box {
+    background: var(--panel);
+    border: 3px solid var(--line);
+    box-shadow: var(--shadow);
+    padding: 22px;
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 20px;
+    font-size: 14px;
+    border: 3px solid var(--line); background: var(--panel);
+    box-shadow: var(--shadow);
+    transition: transform .08s, box-shadow .08s, border-color .2s;
+  }
+  .btn:hover { border-color: var(--red); }
+  .btn:active { transform: translate(4px, 4px); box-shadow: none; }
+  .btn:focus-visible { outline: 3px dashed var(--yellow); outline-offset: 3px; }
+  .btn.primary { background: var(--red); color: #fff; border-color: var(--red-dark); }
+  .btn.primary:hover { border-color: #fff; }
+  .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+  .chip { display: inline-block; font-size: 11px; color: var(--red-text); background: rgba(255,77,79,0.08); border: 1px solid var(--line); padding: 3px 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* ───────── Hero ───────── */
+  .hero { padding-top: 64px; display: grid; grid-template-columns: 1fr 1.05fr; align-items: center; gap: 48px; }
+  .hero-text { min-width: 0; }
+  .beta { display: inline-block; font-size: 12px; color: var(--yellow); border: 2px solid var(--yellow); padding: 2px 10px; margin-bottom: 18px; }
+  .title { display: flex; align-items: center; gap: 16px; }
+  .title img { width: 72px; height: 72px; flex-shrink: 0; filter: drop-shadow(4px 4px 0 rgba(0,0,0,.6)); }
+  h1 {
+    font-size: clamp(42px, 7vw, 70px);
+    line-height: 1.05;
+    text-shadow: 4px 4px 0 var(--red-dark);
+  }
+  .tagline { font-size: clamp(19px, 2.6vw, 24px); margin-top: 22px; line-height: 1.5; }
+  .tagline em { font-style: normal; color: var(--red-text); }
+  .sub { color: var(--muted); font-size: 15px; margin-top: 12px; }
+  .hero-buttons { display: flex; gap: 14px; margin-top: 28px; flex-wrap: wrap; }
+  .hero-meta { margin-top: 18px; font-size: 12px; color: var(--muted); }
+
+  /* App mockup (interactive demo) */
+  .app {
+    background: var(--panel);
+    border: 3px solid var(--line);
+    box-shadow: 8px 8px 0 var(--red-dark);
+    min-width: 0;
+  }
+  .app-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel-2); border-bottom: 3px solid var(--line); font-size: 12px; }
+  .app-bar img { width: 16px; height: 16px; }
+  .app-bar .dots { margin-left: auto; display: flex; gap: 6px; }
+  .app-bar .dots i { width: 10px; height: 10px; background: var(--line); display: block; }
+  .app-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; border-bottom: 2px solid var(--line); }
+  .paste {
+    background: var(--red); color: #fff; font-size: 13px; padding: 8px 14px;
+    border: 3px solid var(--red-dark); box-shadow: 3px 3px 0 rgba(0,0,0,.6);
+    transition: transform .08s, box-shadow .08s;
+  }
+  .paste:active { transform: translate(3px,3px); box-shadow: none; }
+  .paste:focus-visible { outline: 3px dashed var(--yellow); outline-offset: 3px; }
+  .paste.pulse { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 3px 3px 0 rgba(0,0,0,.6), 0 0 0 6px rgba(255,77,79,.25); } }
+  .opt { font-size: 12px; color: var(--muted); border: 2px solid var(--line); padding: 4px 9px; background: var(--bg); }
+  .opt b { color: var(--text); font-weight: normal; }
+  .app-body { padding: 14px; min-height: 236px; display: flex; flex-direction: column; justify-content: center; }
+  .empty { text-align: center; color: var(--muted); font-size: 13px; }
+  .empty .arrow { display: block; color: var(--red-text); font-size: 20px; animation: bob 1.2s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .card { display: none; gap: 14px; }
+  .card.show { display: grid; grid-template-columns: 112px 1fr; animation: pop .25s steps(4); }
+  @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  .thumb { width: 112px; height: 63px; border: 3px solid var(--line); position: relative;
+    background:
+      url(images/acortube.png) center / auto 78% no-repeat,
+      linear-gradient(rgba(255,77,79,0.14) 1px, transparent 1px) 0 0 / 8px 8px,
+      linear-gradient(90deg, rgba(255,77,79,0.14) 1px, transparent 1px) 0 0 / 8px 8px,
+      radial-gradient(circle at 50% 50%, #4a2326, #141518 75%); }
+  .thumb span { position: absolute; right: 2px; bottom: 2px; font-size: 10px; background: rgba(0,0,0,.8); color: #fff; padding: 0 4px; }
+  .card-title { font-size: 14px; line-height: 1.45; word-break: keep-all; }
+  .card-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .card-tags { grid-column: 1 / -1; font-size: 11px; color: var(--muted); border: 2px dashed var(--line); padding: 6px 10px; }
+  .card-tags b { color: var(--mint); font-weight: normal; }
+  .prog { grid-column: 1 / -1; }
+  .prog-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .prog-top .ok { color: var(--mint); }
+  .prog-bar { height: 16px; background: var(--panel-2); border: 3px solid var(--line); }
+  .prog-bar span { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--red) 0 10px, transparent 10px 13px); }
+  .prog-bar span.ok { background: repeating-linear-gradient(90deg, var(--mint) 0 10px, transparent 10px 13px); }
+  .again { grid-column: 1 / -1; justify-self: start; font-size: 12px; color: var(--muted); border: 2px solid var(--line); padding: 4px 10px; visibility: hidden; }
+  .again:hover { color: var(--text); border-color: var(--red); }
+  .again.show { visibility: visible; }
+  .demo-note { font-size: 11px; color: var(--muted); text-align: center; padding: 6px; border-top: 2px solid var(--line); }
+
+  /* ───────── Trailer ───────── */
+  .trailer { border: 4px solid var(--line); box-shadow: 8px 8px 0 var(--red-dark); background: #000; line-height: 0; }
+  .trailer video { display: block; width: 100%; aspect-ratio: 16 / 9; }
+  .trailer-note { margin-top: 14px; font-size: 13px; color: var(--muted); }
+
+  /* ───────── Features ───────── */
+  .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .slot {
+    background: var(--panel);
+    border: 3px solid var(--line);
+    box-shadow: var(--shadow);
+    padding: 18px 14px;
+    transition: border-color .15s, transform .15s;
+  }
+  .slot:hover { border-color: var(--red); transform: translateY(-3px); }
+  .slot svg { display: block; width: 40px; height: 40px; margin-bottom: 10px; shape-rendering: crispEdges; color: var(--red); }
+  .slot .t { font-weight: 700; font-size: 16px; }
+  .slot .d { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .extras { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .extras-label { font-size: 12px; color: var(--muted); margin-right: 4px; }
+
+  /* ───────── How to ───────── */
+  .steps { list-style: none; display: grid; gap: 12px; }
+  .step {
+    display: grid; grid-template-columns: 64px 1fr; gap: 16px; align-items: center;
+    background: var(--panel); border: 3px solid var(--line); border-left: 8px solid var(--red);
+    box-shadow: var(--shadow); padding: 16px 18px;
+  }
+  .step-no { font-size: 28px; color: var(--red-text); text-align: center; text-shadow: 3px 3px 0 var(--red-dark); }
+  .step-t { font-weight: 700; font-size: 17px; }
+  .step-d { color: var(--muted); font-size: 14px; }
+  .tip { margin-top: 14px; font-size: 14px; color: var(--muted); }
+  .tip b { color: var(--yellow); font-weight: normal; }
+
+  /* ───────── Download ───────── */
+  .platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .plat { display: flex; flex-direction: column; gap: 14px; }
+  .plat-top { display: flex; align-items: center; gap: 14px; }
+  .plat-icon { width: 52px; height: 52px; display: grid; place-items: center; background: var(--panel-2); border: 3px solid var(--line); color: var(--red); flex-shrink: 0; }
+  .plat-icon svg { width: 30px; height: 30px; shape-rendering: crispEdges; }
+  .plat-name { font-weight: 700; font-size: 20px; line-height: 1.3; }
+  .plat-req { font-size: 12px; color: var(--muted); }
+  .files { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .files td { display: block; padding: 0 0 8px; }
+  .files tr + tr td:first-child { border-top: 2px dashed var(--line); padding-top: 8px; }
+  .files td:first-child { padding-bottom: 0; }
+  .files .name { color: var(--text); }
+  .files .rec { display: inline-block; font-size: 10px; color: var(--bg); background: var(--yellow); padding: 0 5px; margin-left: 4px; vertical-align: 1px; }
+  .files td:last-child { color: var(--muted); }
+  .plat .btn { align-self: flex-start; margin-top: auto; }
+  .notes { list-style: none; display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+  .notes li::before { content: "▸ "; color: var(--red-text); }
+  .notes b { color: var(--text); font-weight: normal; }
+
+  /* ───────── FAQ ───────── */
+  .faq { display: grid; gap: 10px; }
+  .faq details { background: var(--panel); border: 3px solid var(--line); box-shadow: var(--shadow); }
+  .faq details[open] { border-color: var(--red); }
+  .faq summary { list-style: none; cursor: pointer; padding: 14px 18px; display: flex; gap: 12px; align-items: baseline; font-size: 15px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::before { content: "+"; color: var(--red-text); font-size: 16px; width: 12px; flex-shrink: 0; }
+  .faq details[open] summary::before { content: "−"; }
+  .faq summary:focus-visible { outline: 3px dashed var(--yellow); outline-offset: -3px; }
+  .faq .a { padding: 0 18px 16px 42px; color: var(--muted); font-size: 14px; }
+  .faq .a b { color: var(--text); font-weight: normal; }
+
+  /* ───────── Maker ───────── */
+  .maker { display: flex; align-items: center; gap: 26px; }
+  .maker-btn { flex-shrink: 0; display: block; }
+  .maker-btn:focus-visible { outline: 3px dashed var(--mint); outline-offset: 6px; }
+  .maker img { display: block; width: 120px; height: 120px; object-fit: cover; border: 4px solid var(--mint); box-shadow: 6px 6px 0 #04463a; }
+  .maker-btn.jump { animation: jump .45s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes jump {
+    0% { transform: translateY(0) scale(1, 1); }
+    20% { transform: translateY(4px) scale(1.06, .92); }
+    55% { transform: translateY(-30px) scale(.96, 1.05); }
+    100% { transform: translateY(0) scale(1, 1); }
+  }
+  .maker-name { font-size: 22px; color: var(--mint); text-shadow: 3px 3px 0 #04463a; }
+  .maker p { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .maker .btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .maker .btns .btn { padding: 8px 14px; font-size: 12px; }
+  .maker .btn:hover { border-color: var(--mint); }
+
+  /* ───────── Footer ───────── */
+  footer { margin-top: 110px; text-align: center; padding: 0 24px; }
+  .cta { font-size: 22px; color: var(--red-text); }
+  .cta-btn { margin-top: 16px; }
+  .legal { font-size: 12px; color: var(--muted); margin: 26px auto 0; max-width: 640px; }
+  .copy { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .secret { font-size: 11px; color: var(--line); margin-top: 6px; }
+  .track {
+    position: relative; height: 120px; margin: 30px -24px 0; overflow: hidden;
+    border-bottom: 14px solid var(--green);
+    box-shadow: inset 0 -4px 0 #1a9900;
+  }
+  .track::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -14px; height: 14px;
+    background: repeating-linear-gradient(90deg, #1a9900 0 8px, transparent 8px 24px);
+  }
+  .runner { position: absolute; bottom: 0; left: 0; height: 100px; animation: runAcross 7s linear infinite; }
+  .runner img { height: 100%; display: block; animation: hop .3s ease-in-out infinite alternate; }
+  .chaser { position: absolute; bottom: 30px; left: 0; height: 44px; animation: runAcross 7s linear infinite; animation-delay: -.55s; }
+  .chaser img { height: 100%; display: block; animation: hop .3s ease-in-out infinite alternate-reverse; }
+  @keyframes runAcross { from { transform: translateX(-140px); } to { transform: translateX(100vw); } }
+  @keyframes hop { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+
+  .rain { position: fixed; z-index: 70; top: -60px; pointer-events: none; animation: fall var(--dur) linear forwards; }
+  .rain img { width: 100%; display: block; }
+  @keyframes fall { to { transform: translateY(calc(100vh + 120px)) rotate(var(--rot)); } }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; gap: 40px; }
+    .features { grid-template-columns: 1fr 1fr; }
+    .platforms { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    nav { padding: 10px 16px; }
+    nav ul { display: none; }
+    .dl { top: 49px; padding: 6px 16px; }
+    main { padding: 0 16px; }
+    footer { padding: 0 16px; }
+    .track { margin: 30px -16px 0; }
+    section { padding-top: 70px; }
+    .hero { padding-top: 40px; }
+    .title img { width: 56px; height: 56px; }
+    .card.show { grid-template-columns: 88px 1fr; }
+    .thumb { width: 88px; height: 50px; }
+    .step { grid-template-columns: 40px 1fr; gap: 12px; padding: 14px; }
+    .step-no { font-size: 22px; }
+    .maker { flex-direction: column; align-items: flex-start; }
+    .files td:first-child { width: 50%; }
+  }
+  @media (max-width: 400px) {
+    .features { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .runner { left: 40%; } .chaser { left: 30%; }
+  }
+</style>
+</head>
+<body id="top">
+
+<!-- ───────── Top bar ───────── -->
+<nav>
+  <a href="#top" class="logo"><img src="images/acortube.png" alt="">Acortube</a>
+  <ul>
+    <li><a href="#trailer" data-i18n="nav.trailer">트레일러</a></li>
+    <li><a href="#features" data-i18n="nav.features">기능</a></li>
+    <li><a href="#how" data-i18n="nav.how">사용법</a></li>
+    <li><a href="#download" data-i18n="nav.download">다운로드</a></li>
+    <li><a href="#faq" data-i18n="nav.faq">문제 해결</a></li>
+  </ul>
+  <div class="lang" role="group" aria-label="Language / 언어">
+    <button type="button" data-lang="ko" lang="ko">한국어</button>
+    <button type="button" data-lang="en" lang="en">EN</button>
+  </div>
+</nav>
+<div class="dl" aria-hidden="true">
+  <span class="dl-label" id="dlLabel">DOWNLOADING 0%</span>
+  <div class="dl-track"><div class="dl-fill" id="dlFill"></div></div>
+</div>
+
+<main>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-text">
+      <span class="beta" data-i18n="hero.beta">무료 · 오픈 소스 · 베타</span>
+      <div class="title">
+        <img src="images/acortube.png" alt="">
+        <h1>Acortube</h1>
+      </div>
+      <p class="tagline" data-i18n-html="hero.tagline">링크 붙여 넣고, 고르고,<br><em>받기 끝.</em></p>
+      <p class="sub" data-i18n="hero.sub">유튜브 영상과 음악을 원하는 화질과 형식으로 받아 주는 다운로더예요. 광고도, 회원 가입도 없어요.</p>
+      <div class="hero-buttons">
+        <a class="btn primary" href="#download">
+          <svg viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M4 0h2v5h2v1H7v1H6v1H4V7H3V6H2V5h2zM0 9h10v1H0z"/></svg>
+          <span data-i18n="hero.download">무료로 받기</span>
+        </a>
+        <a class="btn" href="https://github.com/FORMAT-Hyun/Acortube" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          GitHub
+        </a>
+      </div>
+      <p class="hero-meta" data-i18n="hero.meta">Windows · macOS · Android · v0.2.1 · MIT 라이선스</p>
+    </div>
+
+    <!-- Interactive app mockup -->
+    <div class="app" aria-label="Acortube 미리 보기" data-i18n-aria="demo.aria">
+      <div class="app-bar"><img src="images/acortube.png" alt="">Acortube<span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="app-tools">
+        <button type="button" class="paste pulse" id="pasteBtn" data-i18n="demo.paste">링크 붙여넣기</button>
+        <span class="opt"><b data-i18n="demo.video">영상</b></span>
+        <span class="opt"><b>1080p</b></span>
+        <span class="opt"><b>MP4</b></span>
+      </div>
+      <div class="app-body">
+        <div class="empty" id="demoEmpty">
+          <span class="arrow">▲</span>
+          <span data-i18n="demo.empty">빨간 버튼을 눌러 보세요!</span>
+        </div>
+        <div class="card" id="demoCard">
+          <div class="thumb"><span>1:00</span></div>
+          <div>
+            <div class="card-title" data-i18n="demo.title">Acortube - 공식 홍보 영상 (Official Video)</div>
+            <div class="card-meta" data-i18n="demo.meta">1080p · MP4 · 약 18.6MB</div>
+          </div>
+          <div class="card-tags"><span data-i18n="demo.tagLabel">태그 자동 정리:</span> <span data-i18n="demo.artist">아티스트</span> <b>Acortube</b> · <span data-i18n="demo.song">제목</span> <b data-i18n="demo.songName">공식 홍보 영상</b></div>
+          <div class="prog">
+            <div class="prog-top"><span id="progState" data-i18n="demo.downloading">받는 중…</span><span id="progNum">0%</span></div>
+            <div class="prog-bar"><span id="progFill"></span></div>
+          </div>
+          <button type="button" class="again" id="againBtn" data-i18n="demo.again">↺ 다시 해 보기</button>
+        </div>
+      </div>
+      <div class="demo-note" data-i18n="demo.note">실제 앱 화면을 흉내 낸 미리 보기예요</div>
+    </div>
+  </section>
+
+  <!-- Trailer -->
+  <section id="trailer">
+    <p class="stage">TRAILER</p>
+    <h2 data-i18n="t.h2">30초 만에 보는 Acortube</h2>
+    <div class="trailer">
+      <video controls playsinline preload="metadata" poster="images/trailer-poster.jpg" aria-label="Acortube 트레일러" data-i18n-aria="t.aria">
+        <source src="videos/acortube-trailer.mp4" type="video/mp4">
+      </video>
+    </div>
+    <p class="trailer-note" data-i18n="t.note">▶ 소리를 켜고 보세요!</p>
+  </section>
+
+  <!-- Features -->
+  <section id="features">
+    <p class="stage">FEATURES</p>
+    <h2 data-i18n="f.h2">이런 걸 할 수 있어요</h2>
+    <div class="features">
+      <div class="slot"><svg data-icon="video" aria-hidden="true"></svg><div class="t" data-i18n="f.video">영상 받기</div><div class="d" data-i18n="f.videoD">최고 화질부터 4K, 1080p, 720p까지. 화질마다 예상 크기도 보여요. MP4 · MKV · WebM</div></div>
+      <div class="slot"><svg data-icon="music" aria-hidden="true"></svg><div class="t" data-i18n="f.audio">음원만 받기</div><div class="d" data-i18n="f.audioD">MP3, M4A, Opus, FLAC, WAV. 원본 그대로도 받을 수 있어요.</div></div>
+      <div class="slot"><svg data-icon="list" aria-hidden="true"></svg><div class="t" data-i18n="f.list">재생목록</div><div class="d" data-i18n-html="f.listD">체크하거나 <code>1-10, 15</code>처럼 범위로 골라요. 폴더 만들기, 번호 붙이기도 돼요.</div></div>
+      <div class="slot"><svg data-icon="cc" aria-hidden="true"></svg><div class="t" data-i18n="f.sub">자막 · 더빙</div><div class="d" data-i18n="f.subD">영상에 실제로 있는 자막과 다른 언어 음성을 골라요. 영상에 넣거나 .srt로 따로.</div></div>
+      <div class="slot"><svg data-icon="tag" aria-hidden="true"></svg><div class="t" data-i18n="f.tag">태그 자동 정리</div><div class="d" data-i18n="f.tagD">"가수 - 곡명 (Official Video)"를 아티스트와 제목으로 나눠 채워 줘요. 표지도 넣어요.</div></div>
+      <div class="slot"><svg data-icon="queue" aria-hidden="true"></svg><div class="t" data-i18n="f.queue">다운로드 큐</div><div class="d" data-i18n="f.queueD">여러 개를 동시에 받고, 취소하고, 이어받아요. 껐다 켜도 이어서 받아요.</div></div>
+      <div class="slot"><svg data-icon="bolt" aria-hidden="true"></svg><div class="t" data-i18n="f.instant">바로 받기</div><div class="d" data-i18n="f.instantD">스위치를 켜 두면 링크를 붙여 넣자마자 지금 설정으로 받아요.</div></div>
+      <div class="slot"><svg data-icon="install" aria-hidden="true"></svg><div class="t" data-i18n="f.tools">도구 자동 설치</div><div class="d" data-i18n="f.toolsD">yt-dlp, ffmpeg, Deno를 버튼 하나로 설치하고, yt-dlp는 알아서 업데이트해요.</div></div>
+    </div>
+    <div class="extras">
+      <span class="extras-label" data-i18n="f.more">그 밖에</span>
+      <span class="chip" data-i18n="x.h264">편집 호환 (H.264)</span>
+      <span class="chip" data-i18n="x.dark">어두운 테마</span>
+      <span class="chip" data-i18n="x.drop">주소 끌어다 놓기</span>
+      <span class="chip" data-i18n="x.notify">다 받으면 알림</span>
+      <span class="chip" data-i18n="x.history">받은 기록</span>
+      <span class="chip">한국어 · English</span>
+    </div>
+  </section>
+
+  <!-- How to -->
+  <section id="how">
+    <p class="stage">HOW TO</p>
+    <h2 data-i18n="h.h2">쓰는 법은 세 단계</h2>
+    <ol class="steps">
+      <li class="step"><span class="step-no">1</span><div><div class="step-t" data-i18n="h.1t">링크 붙여 넣기</div><div class="step-d" data-i18n="h.1d">유튜브 주소를 복사하고 빨간 [링크 붙여넣기]를 눌러요. 창에 끌어다 놓거나 Ctrl+L로 입력해도 돼요. 폰에서는 유튜브 앱의 공유 → Acortube.</div></div></li>
+      <li class="step"><span class="step-no">2</span><div><div class="step-t" data-i18n="h.2t">고르기</div><div class="step-d" data-i18n="h.2d">영상인지 오디오인지, 화질, 형식, 저장 위치, 자막, 태그를 골라요. 영상 카드마다 설정을 따로 정할 수도 있어요.</div></div></li>
+      <li class="step"><span class="step-no">3</span><div><div class="step-t" data-i18n="h.3t">받기</div><div class="step-d" data-i18n="h.3d">[다운로드]를 누르면 끝. 영상과 음성을 따로 받아도 진행률 막대는 하나로 보여요.</div></div></li>
+    </ol>
+    <p class="tip" data-i18n-html="h.tip"><b>TIP</b> [바로 받기]를 켜 두면 2번과 3번 없이 바로 시작해요.</p>
+  </section>
+
+  <!-- Download -->
+  <section id="download">
+    <p class="stage">DOWNLOAD</p>
+    <h2 data-i18n="d.h2">무료로 받기</h2>
+    <p class="lead" data-i18n="d.lead">최신 버전은 GitHub Releases에 올라와요. 파이썬 같은 다른 프로그램은 필요 없어요.</p>
+    <div class="platforms">
+
+      <article class="box plat">
+        <div class="plat-top">
+          <div class="plat-icon"><svg data-icon="pc" aria-hidden="true"></svg></div>
+          <div>
+            <h3 class="plat-name">Windows</h3>
+            <div class="plat-req" data-i18n="d.winReq">Windows 10 / 11 (64비트)</div>
+          </div>
+        </div>
+        <table class="files">
+          <tr><td><span class="name" data-i18n="d.setup">설치 버전</span><span class="rec" data-i18n="d.rec">추천</span></td><td data-i18n="d.setupD">Setup-win64.exe · 일반 프로그램처럼 설치해요. '나만 설치'는 관리자 권한이 필요 없어요.</td></tr>
+          <tr><td><span class="name" data-i18n="d.portable">포터블</span></td><td data-i18n="d.portableD">Portable-win64.zip · 새 폴더에 풀고 Acortube.exe를 실행해요.</td></tr>
+        </table>
+        <ul class="notes">
+          <li data-i18n-html="d.winN1">코드 서명이 없어서 SmartScreen 경고가 뜰 수 있어요. <b>추가 정보 → 실행</b>을 누르세요.</li>
+          <li data-i18n-html="d.winN2">처음 켜면 <b>[없는 도구 설치]</b>를 눌러 주세요. (약 200MB, 한 번만)</li>
+        </ul>
+        <a class="btn primary" href="https://github.com/FORMAT-Hyun/Acortube/releases/latest" target="_blank" rel="noopener">
+          <svg viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M4 0h2v5h2v1H7v1H6v1H4V7H3V6H2V5h2zM0 9h10v1H0z"/></svg>
+          <span data-i18n="d.winBtn">Windows용 받기</span>
+        </a>
+      </article>
+
+      <article class="box plat">
+        <div class="plat-top">
+          <div class="plat-icon"><svg data-icon="mac" aria-hidden="true"></svg></div>
+          <div>
+            <h3 class="plat-name">macOS</h3>
+            <div class="plat-req" data-i18n="d.macReq">macOS 12 이상 · 새로 나왔어요!</div>
+          </div>
+        </div>
+        <table class="files">
+          <tr><td><span class="name">Apple Silicon</span><span class="rec" data-i18n="d.rec">추천</span></td><td data-i18n="d.armD">macOS-arm64.dmg · M1, M2, M3, M4 Mac</td></tr>
+          <tr><td><span class="name">Intel</span></td><td data-i18n="d.intelD">macOS-x64.dmg · Intel 칩 Mac</td></tr>
+        </table>
+        <ul class="notes">
+          <li data-i18n-html="d.macN1">DMG를 열고 Acortube를 <b>응용 프로그램</b> 폴더로 끌어다 놓아요.</li>
+          <li data-i18n-html="d.macN2">Apple 서명이 없어서 처음엔 막혀요. 한 번 연 뒤 <b>시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기</b>를 누르세요.</li>
+        </ul>
+        <a class="btn primary" href="https://github.com/FORMAT-Hyun/Acortube/releases/latest" target="_blank" rel="noopener">
+          <svg viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M4 0h2v5h2v1H7v1H6v1H4V7H3V6H2V5h2zM0 9h10v1H0z"/></svg>
+          <span data-i18n="d.macBtn">Mac용 받기</span>
+        </a>
+      </article>
+
+      <article class="box plat">
+        <div class="plat-top">
+          <div class="plat-icon"><svg data-icon="phone" aria-hidden="true"></svg></div>
+          <div>
+            <h3 class="plat-name">Android</h3>
+            <div class="plat-req" data-i18n="d.andReq">안드로이드 7.0 이상 · Acortube Mobile</div>
+          </div>
+        </div>
+        <table class="files">
+          <tr><td><span class="name">arm64</span><span class="rec" data-i18n="d.rec">추천</span></td><td data-i18n="d.arm64D">Android-arm64.apk · 거의 모든 휴대폰</td></tr>
+          <tr><td><span class="name">armv7</span></td><td data-i18n="d.armv7D">Android-armv7.apk · 아주 오래된 32비트 휴대폰 전용</td></tr>
+        </table>
+        <ul class="notes">
+          <li data-i18n-html="d.andN1">유튜브 앱에서 <b>공유 → Acortube</b>만 누르면 PC 없이 폰에서 바로 받아요.</li>
+          <li data-i18n-html="d.andN2">'출처를 알 수 없는 앱 설치'를 물으면 허용해 주세요. 새 버전은 그대로 덮어 설치하면 돼요.</li>
+        </ul>
+        <a class="btn primary" href="https://github.com/FORMAT-Hyun/Acortube-Mobile/releases/latest" target="_blank" rel="noopener">
+          <svg viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M4 0h2v5h2v1H7v1H6v1H4V7H3V6H2V5h2zM0 9h10v1H0z"/></svg>
+          <span data-i18n="d.andBtn">안드로이드용 받기</span>
+        </a>
+      </article>
+
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <p class="stage">TROUBLESHOOTING</p>
+    <h2 data-i18n="q.h2">문제가 생기면</h2>
+    <div class="faq">
+      <details><summary data-i18n="q.1q">"봇 확인" 오류가 떠요</summary><div class="a" data-i18n-html="q.1a">VPN(Cloudflare WARP 등)을 켜 두었다면 끄고 다시 해 보세요. 그래도 안 되면 <b>[설정 → 브라우저 쿠키]</b>에서 Firefox를 고르세요.</div></details>
+      <details><summary data-i18n="q.2q">403 오류가 나거나 갑자기 안 받아져요</summary><div class="a" data-i18n-html="q.2a">유튜브가 바뀐 경우가 많아요. <b>[도구 상태] → [yt-dlp 업데이트]</b>를 눌러 주세요. Acortube는 yt-dlp를 따로 불러 쓰기 때문에, 앱을 새로 받지 않아도 바로 고쳐져요.</div></details>
+      <details><summary data-i18n="q.3q">화질이 360p까지만 나와요</summary><div class="a" data-i18n-html="q.3a">Deno가 없을 때 자주 생겨요. <b>[도구 상태]</b>에서 설치해 주세요.</div></details>
+      <details><summary data-i18n="q.4q">편집 프로그램에서 영상이 안 열려요</summary><div class="a" data-i18n-html="q.4a">설정에서 <b>편집 호환 (H.264)</b>을 켜고 다시 받으세요. 폰에서는 <b>휴대폰 호환 영상 (H.264)</b>이에요.</div></details>
+      <details><summary data-i18n="q.5q">"연령 제한", "멤버십 전용" 오류가 떠요</summary><div class="a" data-i18n-html="q.5a"><b>[설정 → 브라우저 쿠키]</b>에서 유튜브에 로그인된 Firefox를 고르세요. 최신 크롬·엣지·웨일은 쿠키를 암호화해서 보통 읽을 수 없어요.</div></details>
+      <details><summary data-i18n="q.6q">업데이트하면 설정이 날아가나요?</summary><div class="a" data-i18n-html="q.6a">아니요. 설정, 기록, 설치된 도구는 <code>%APPDATA%\Acortube</code>(Mac은 <code>~/Library/Application Support/Acortube</code>)에 있어서 새 버전을 설치해도 그대로 남아요.</div></details>
+      <details><summary data-i18n="q.7q">아이폰 버전은 없나요?</summary><div class="a" data-i18n-html="q.7a">없어요. 앱스토어가 유튜브 다운로더를 허용하지 않고, iOS는 앱 안에서 yt-dlp나 ffmpeg 같은 도구를 실행할 수 없게 막아 두었어요.</div></details>
+    </div>
+  </section>
+
+  <!-- Maker -->
+  <section id="maker">
+    <p class="stage">MADE BY</p>
+    <h2 data-i18n="m.h2">만든 사람</h2>
+    <div class="box maker">
+      <button type="button" class="maker-btn" id="makerBtn" aria-label="캐릭터 점프시키기" data-i18n-aria="m.jump"><img src="images/character.webp" alt="FORMAT_hyun 캐릭터" data-i18n-alt="m.alt"></button>
+      <div>
+        <div class="maker-name">FORMAT_hyun</div>
+        <p data-i18n="m.desc">게임을 좋아하는 학생 개발자예요. Acortube는 AI와 함께 바이브 코딩으로 만들었어요. Godot Hub, Swapeg 같은 다른 작업물도 있어요.</p>
+        <div class="btns">
+          <a class="btn" href="https://format-hyun.github.io" target="_blank" rel="noopener" data-i18n="m.site">▶ 소개 사이트</a>
+          <a class="btn" href="https://github.com/FORMAT-Hyun" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p class="cta" data-i18n="ft.cta">이제 받으러 가 볼까요?</p>
+  <a class="btn primary cta-btn" href="#download">
+    <svg viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M4 0h2v5h2v1H7v1H6v1H4V7H3V6H2V5h2zM0 9h10v1H0z"/></svg>
+    <span data-i18n="hero.download">무료로 받기</span>
+  </a>
+  <p class="legal" data-i18n="ft.legal">Acortube는 MIT 라이선스로 공개된 오픈 소스예요. 다운로드는 yt-dlp가 해요. 저작권이 있는 콘텐츠는 저장할 권리가 있을 때만 받아 주세요. 사용에 대한 책임은 사용자에게 있어요.</p>
+  <p class="copy">© <span id="year"></span> FORMAT_hyun</p>
+  <p class="secret">↑ ↑ ↓ ↓ ← → ← → B A</p>
+  <div class="track" aria-hidden="true">
+    <div class="chaser"><img src="images/acortube.png" alt=""></div>
+    <div class="runner"><img src="images/character-run-cutout.png" alt=""></div>
+  </div>
+</footer>
+
+<script>
+  document.getElementById("year").textContent = new Date().getFullYear();
+
+  /* ── Pixel icons: each row is a line of pixels ('#' = icon color, 'o' = background) ── */
+  const ICONS = {
+    video: ["#o######o#","##########","#o#....#o#","###....###","#o#....#o#","###....###","#o#....#o#","##########","#o######o#"],
+    music: ["...#######","...#######","...#.....#","...#.....#","...#.....#",".###...###","####..####","####..####",".##....##."],
+    list:  ["##.#######","##.#######","..........","##.#######","##.#######","..........","##.#######","##.#######"],
+    cc:    ["##########","#........#","#.##..##.#","#.#...#..#","#.##..##.#","#........#","##########"],
+    tag:   ["#######...","########..","#oo######.","#oo#######","#########.","########..","#######..."],
+    queue: ["##########","#####....#","##########","..........","##########","#######..#","##########","..........","##########","###......#","##########"],
+    bolt:  [".....###..","....###...","...###....","..#######.","....###...","...###....","..##......",".#........"],
+    install: ["....##....","....##....","....##....","..######..","...####...","....##....","#........#","#........#","##########"],
+    pc:    ["##########","#oooooooo#","#oooooooo#","#oooooooo#","#oooooooo#","##########","....##....","..######.."],
+    mac:   [".########.",".#oooooo#.",".#oooooo#.",".#oooooo#.",".#oooooo#.",".########.","##########","##########"],
+    phone: [".######.","########","#oooooo#","#oooooo#","#oooooo#","#oooooo#","#oooooo#","########","###..###",".######."]
+  };
+  document.querySelectorAll("svg[data-icon]").forEach((svg) => {
+    const rows = ICONS[svg.dataset.icon];
+    const w = Math.max(...rows.map((r) => r.length)), h = rows.length, size = Math.max(w, h);
+    const ox = (size - w) / 2, oy = (size - h) / 2;
+    let out = "";
+    rows.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === "#") out += `<rect x="${x + ox}" y="${y + oy}" width="1" height="1" fill="currentColor"/>`;
+      if (c === "o") out += `<rect x="${x + ox}" y="${y + oy}" width="1" height="1" fill="#141518"/>`;
+    }));
+    svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+    svg.innerHTML = out;
+  });
+
+  /* ── Language: Korean / English ──
+     Korean text is read from the page itself; only English lives here. */
+  const EN = {
+    "meta.description": "A free YouTube downloader: paste a link, pick a quality, done. For Windows, macOS and Android.",
+    "nav.trailer": "Trailer", "nav.features": "Features",
+    "t.h2": "Acortube in 30 seconds", "t.aria": "Acortube trailer", "t.note": "▶ Turn the sound on! (The video is in Korean.)", "nav.how": "How to", "nav.download": "Download", "nav.faq": "Help",
+    "hero.beta": "Free · Open source · Beta",
+    "hero.tagline": "Paste a link, pick,<br><em>done.</em>",
+    "hero.sub": "Download YouTube videos and music in the quality and format you want. No ads, no sign-up.",
+    "hero.download": "Get it free",
+    "hero.meta": "Windows · macOS · Android · v0.2.1 · MIT License",
+    "demo.aria": "Acortube preview",
+    "demo.paste": "Paste link", "demo.video": "Video",
+    "demo.empty": "Press the red button!",
+    "demo.title": "Acortube - Official Trailer (Official Video)",
+    "demo.meta": "1080p · MP4 · about 18.6 MB",
+    "demo.tagLabel": "Auto tags:", "demo.artist": "Artist", "demo.song": "Title", "demo.songName": "Official Trailer",
+    "demo.downloading": "Downloading…", "demo.done": "✔ Done", "demo.again": "↺ Try again",
+    "demo.note": "A preview that mimics the real app",
+    "f.h2": "What it can do",
+    "f.video": "Video", "f.videoD": "Best quality, 4K, 1080p, 720p and more, with the expected size for each. MP4 · MKV · WebM",
+    "f.audio": "Audio only", "f.audioD": "MP3, M4A, Opus, FLAC, WAV, or the original stream as is.",
+    "f.list": "Playlists", "f.listD": "Tick items or pick a range like <code>1-10, 15</code>. Optional folder and numbering.",
+    "f.sub": "Subtitles · Dubs", "f.subD": "Pick the subtitles and audio languages each video really has. Embed them or save a separate .srt.",
+    "f.tag": "Auto tags", "f.tagD": "Splits \"Artist - Song (Official Video)\" into artist and title for you, and adds cover art.",
+    "f.queue": "Download queue", "f.queueD": "Download several at once, cancel and resume. It picks up where it left off after a restart.",
+    "f.instant": "Instant download", "f.instantD": "Flip the switch and it starts the moment you paste a link, with your current settings.",
+    "f.tools": "Auto setup", "f.toolsD": "Installs yt-dlp, ffmpeg and Deno in one click, and keeps yt-dlp updated.",
+    "f.more": "Also",
+    "x.h264": "Editor-friendly (H.264)", "x.dark": "Dark theme", "x.drop": "Drag & drop links", "x.notify": "Done notification", "x.history": "History",
+    "h.h2": "Three steps",
+    "h.1t": "Paste the link", "h.1d": "Copy a YouTube link and press the red [Paste link] button. You can also drag it onto the window or press Ctrl+L. On a phone, tap Share → Acortube in the YouTube app.",
+    "h.2t": "Pick", "h.2d": "Choose video or audio, quality, format, folder, subtitles and tags. Each video card can have its own settings.",
+    "h.3t": "Download", "h.3d": "Press [Download] and you're done. Even when video and audio download separately, you see one progress bar.",
+    "h.tip": "<b>TIP</b> Turn on [Instant download] to skip steps 2 and 3.",
+    "d.h2": "Get it free",
+    "d.lead": "The latest version is on GitHub Releases. You don't need Python or anything else.",
+    "d.winReq": "Windows 10 / 11 (64-bit)",
+    "d.setup": "Installer", "d.rec": "Best",
+    "d.setupD": "Setup-win64.exe · Installs like a normal program. \"Install for me only\" needs no admin rights.",
+    "d.portable": "Portable", "d.portableD": "Portable-win64.zip · Extract to a new folder and run Acortube.exe.",
+    "d.winN1": "The files aren't code-signed, so SmartScreen may warn you. Click <b>More info → Run anyway</b>.",
+    "d.winN2": "On first launch, click <b>[Install missing tools]</b>. (About 200 MB, once.)",
+    "d.winBtn": "Get it for Windows",
+    "d.macReq": "macOS 12 or later · New!",
+    "d.armD": "macOS-arm64.dmg · M1, M2, M3, M4 Macs", "d.intelD": "macOS-x64.dmg · Macs with an Intel chip",
+    "d.macN1": "Open the DMG and drag Acortube into <b>Applications</b>.",
+    "d.macN2": "It isn't signed by Apple, so macOS blocks it at first. Open it once, then go to <b>System Settings → Privacy & Security → Open Anyway</b>.",
+    "d.macBtn": "Get it for Mac",
+    "d.andReq": "Android 7.0 or later · Acortube Mobile",
+    "d.arm64D": "Android-arm64.apk · Almost every phone",
+    "d.armv7D": "Android-armv7.apk · Very old 32-bit phones only",
+    "d.andN1": "Just tap <b>Share → Acortube</b> in the YouTube app and it downloads right on your phone, no PC needed.",
+    "d.andN2": "Allow \"Install unknown apps\" when asked. To update, install the new version right over the old one.",
+    "d.andBtn": "Get it for Android",
+    "q.h2": "If something goes wrong",
+    "q.1q": "I get a \"confirm you're not a bot\" error", "q.1a": "If a VPN (like Cloudflare WARP) is on, turn it off and try again. If that doesn't help, choose Firefox in <b>[Settings → Browser cookies]</b>.",
+    "q.2q": "403 error, or downloads suddenly stopped working", "q.2a": "YouTube usually changed something. Click <b>[Tool status] → [Update yt-dlp]</b>. Acortube runs yt-dlp separately, so this fixes it without a new app version.",
+    "q.3q": "Quality only goes up to 360p", "q.3a": "This often happens when Deno is missing. Install it from <b>[Tool status]</b>.",
+    "q.4q": "My video editor can't open the video", "q.4a": "Turn on <b>Editor-friendly (H.264)</b> in Settings and download again. On the phone it's called <b>Phone-friendly video (H.264)</b>.",
+    "q.5q": "\"Age-restricted\" or \"Members only\" error", "q.5a": "In <b>[Settings → Browser cookies]</b>, choose a Firefox that is signed in to YouTube. Recent Chrome, Edge and Whale encrypt their cookies, so they usually can't be read.",
+    "q.6q": "Will updating wipe my settings?", "q.6a": "No. Settings, history and installed tools live in <code>%APPDATA%\\Acortube</code> (on a Mac, <code>~/Library/Application Support/Acortube</code>), so they stay when you install a new version.",
+    "q.7q": "Is there an iPhone version?", "q.7a": "No. The App Store doesn't allow YouTube downloaders, and iOS doesn't let apps run tools like yt-dlp or ffmpeg.",
+    "m.h2": "Who made it", "m.jump": "Make the character jump", "m.alt": "FORMAT_hyun character",
+    "m.desc": "A student developer who loves games. Acortube was vibe-coded together with AI. There are other projects too, like Godot Hub and Swapeg.",
+    "m.site": "▶ About me",
+    "ft.cta": "Ready to download?",
+    "ft.legal": "Acortube is open source under the MIT License. Downloads are done by yt-dlp. Only download copyrighted content you have the right to save; you are responsible for how you use it."
+  };
+  const KO = {};
+  const kinds = [["i18n", "textContent"], ["i18nHtml", "innerHTML"], ["i18nAlt", "alt"]];
+  kinds.forEach(([k, prop]) => document.querySelectorAll(`[data-${k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase())}]`).forEach((el) => { KO[el.dataset[k]] = el[prop]; }));
+  document.querySelectorAll("[data-i18n-aria]").forEach((el) => { KO[el.dataset.i18nAria] = el.getAttribute("aria-label"); });
+  KO["meta.description"] = document.querySelector('meta[name="description"]').content;
+  KO["demo.downloading"] = "받는 중…"; KO["demo.done"] = "✔ 완료";
+  const TEXT = { ko: KO, en: EN };
+  let lang = "ko";
+
+  function setLang(next) {
+    lang = next;
+    const t = TEXT[lang];
+    document.documentElement.lang = lang;
+    document.querySelector('meta[name="description"]').content = t["meta.description"];
+    document.querySelectorAll("[data-i18n]").forEach((el) => { if (t[el.dataset.i18n] != null) el.textContent = t[el.dataset.i18n]; });
+    document.querySelectorAll("[data-i18n-html]").forEach((el) => { el.innerHTML = t[el.dataset.i18nHtml]; });
+    document.querySelectorAll("[data-i18n-alt]").forEach((el) => { el.alt = t[el.dataset.i18nAlt]; });
+    document.querySelectorAll("[data-i18n-aria]").forEach((el) => { el.setAttribute("aria-label", t[el.dataset.i18nAria]); });
+    document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang));
+    progState.textContent = t[demoDone ? "demo.done" : "demo.downloading"];
+    try { localStorage.setItem("lang", lang); } catch (e) {}
+  }
+
+  /* ── Demo: paste → card → download progress ── */
+  const pasteBtn = document.getElementById("pasteBtn");
+  const demoEmpty = document.getElementById("demoEmpty");
+  const demoCard = document.getElementById("demoCard");
+  const progFill = document.getElementById("progFill");
+  const progNum = document.getElementById("progNum");
+  const progState = document.getElementById("progState");
+  const againBtn = document.getElementById("againBtn");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let demoTimer = null, demoDone = false;
+
+  function setProgress(p) {
+    progFill.style.width = p + "%";
+    progNum.textContent = p + "%";
+  }
+  function finishDemo() {
+    demoDone = true;
+    setProgress(100);
+    progFill.classList.add("ok");
+    progState.classList.add("ok");
+    progState.textContent = TEXT[lang]["demo.done"];
+    againBtn.classList.add("show");
+  }
+  function runDemo() {
+    clearInterval(demoTimer);
+    pasteBtn.classList.remove("pulse");
+    demoEmpty.style.display = "none";
+    demoCard.classList.remove("show"); void demoCard.offsetWidth; demoCard.classList.add("show");
+    demoDone = false;
+    progFill.classList.remove("ok"); progState.classList.remove("ok");
+    progState.textContent = TEXT[lang]["demo.downloading"];
+    againBtn.classList.remove("show");
+    setProgress(0);
+    if (reduced) { finishDemo(); return; }
+    let p = 0;
+    demoTimer = setInterval(() => {
+      p = Math.min(100, p + 3 + Math.floor(Math.random() * 7));
+      setProgress(p);
+      if (p >= 100) { clearInterval(demoTimer); finishDemo(); }
+    }, 120);
+  }
+  pasteBtn.addEventListener("click", runDemo);
+  againBtn.addEventListener("click", runDemo);
+
+  let saved = null;
+  try { saved = localStorage.getItem("lang"); } catch (e) {}
+  if (!TEXT[saved]) saved = (navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en";
+  setLang(saved);
+  document.querySelectorAll(".lang button").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
+
+  /* ── Tap the maker to jump ── */
+  const makerBtn = document.getElementById("makerBtn");
+  makerBtn.addEventListener("click", () => {
+    makerBtn.classList.remove("jump"); void makerBtn.offsetWidth; makerBtn.classList.add("jump");
+  });
+
+  /* ── Scroll progress, as a download bar ── */
+  const dlFill = document.getElementById("dlFill");
+  const dlLabel = document.getElementById("dlLabel");
+  function updateDl() {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const p = max > 0 ? Math.min(100, Math.round(scrollY / max * 100)) : 100;
+    const done = p >= 100;
+    dlFill.style.width = p + "%";
+    dlFill.classList.toggle("done", done);
+    dlLabel.classList.toggle("done", done);
+    dlLabel.textContent = done ? "COMPLETE ✔ 100%" : "DOWNLOADING " + p + "%";
+  }
+  addEventListener("scroll", updateDl, { passive: true });
+  addEventListener("resize", updateDl);
+  updateDl();
+
+  /* ── Secret: Konami code makes it rain Acortube icons ── */
+  const code = ["ArrowUp","ArrowUp","ArrowDown","ArrowDown","ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"];
+  let pos = 0;
+  addEventListener("keydown", (e) => {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    pos = (k === code[pos]) ? pos + 1 : (k === code[0] ? 1 : 0);
+    if (pos !== code.length) return;
+    pos = 0;
+    for (let i = 0; i < 24; i++) {
+      setTimeout(() => {
+        const d = document.createElement("div");
+        d.className = "rain";
+        const size = 28 + Math.random() * 40, dur = 2 + Math.random() * 2;
+        d.style.width = size + "px";
+        d.style.left = Math.random() * (innerWidth - size) + "px";
+        d.style.setProperty("--dur", dur + "s");
+        d.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+        d.innerHTML = '<img src="images/acortube.png" alt="">';
+        document.body.appendChild(d);
+        setTimeout(() => d.remove(), dur * 1000 + 100);
+      }, i * 90);
+    }
+  });
+</script>
+
+</body>
+</html>
