@@ -127,6 +127,7 @@ ICONS = {
     "install": ["....##....", "....##....", "....##....", "..######..", "...####...", "....##....", "#........#", "#........#", "##########"],
     "pc": ["##########", "#oooooooo#", "#oooooooo#", "#oooooooo#", "#oooooooo#", "##########", "....##....", "..######.."],
     "mac": [".########.", ".#oooooo#.", ".#oooooo#.", ".#oooooo#.", ".#oooooo#.", ".########.", "##########", "##########"],
+    "bell": ["....##....", "...####...", "..######..", "..######..", "..######..", ".########.", "##########", "..........", "....##...."],
     "phone": [".######.", "########", "#oooooo#", "#oooooo#", "#oooooo#", "#oooooo#", "#oooooo#", "########", "###..###", ".######."],
 }
 X_MARK = ["##....##", "###..###", ".######.", "..####..", "..####..", ".######.", "###..###", "##....##"]
@@ -353,7 +354,7 @@ FEATS = [("video", "영상 받기", "최고 화질, 4K, 1080p", "MP4 · MKV · W
          ("tag", "태그 자동 정리", "아티스트, 제목,", "표지까지 알아서"),
          ("queue", "다운로드 큐", "여러 개 동시에,", "끊겨도 이어받기"),
          ("bolt", "바로 받기", "붙여 넣자마자", "바로 시작"),
-         ("install", "도구 자동 설치", "yt-dlp, ffmpeg,", "Deno를 버튼 하나로")]
+         ("bell", "채널 구독", "새 영상 자동 백업,", "3시간마다 확인")]
 FEAT_T = [18.8 + 0.45 * i for i in range(len(FEATS))]
 
 
@@ -371,6 +372,9 @@ def scene_features(f, d, t):
         box(d, x, y, x + sw, y + sh, PANEL, RED if t < t0 + 0.35 else LINE, 6, 10)
         pixels(d, ICONS[ic], x + 34, y + 34, 8, {"#": RED, "o": PANEL})
         text(d, (x + 34, y + 160), name, 48, TEXT, "lm", bold=True)
+        if ic == "bell":  # v0.3.0 새 기능
+            d.rectangle([x + sw - 128, y + 30, x + sw - 30, y + 74], fill=YELLOW)
+            text(d, (x + sw - 79, y + 52), "NEW", 30, BG, bold=True)
         text(d, (x + 34, y + 222), l1, 30, MUTED, "lm")
         text(d, (x + 34, y + 262), l2, 30, MUTED, "lm")
     if t >= 22.6:
@@ -426,7 +430,7 @@ def scene_end(f, d, t):
         pixels(d, DOWN, bx + 70, by + 24, 6, {"#": WHITE})
         text(d, (W / 2 + 30, by + 45), "지금 무료로 받기", 48, WHITE, bold=True)
     if t >= 28.7:
-        text(d, (W / 2, 740), "github.com/FORMAT-Hyun/Acortube", 36, MUTED)
+        text(d, (W / 2, 740), "acortube.github.io", 48, TEXT)
     if t >= 29.0:
         text(d, (W / 2, 800), "made by FORMAT_hyun", 30, MINT)
     # 잔디와 달리는 캐릭터 (사이트 맨 아래와 같아요)

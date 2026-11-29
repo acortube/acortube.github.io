@@ -2,7 +2,7 @@
 
 사이트 주소: **https://acortube.github.io**
 
-[Acortube](https://github.com/FORMAT-Hyun/Acortube) (Windows · macOS)와 [Acortube Mobile](https://github.com/FORMAT-Hyun/Acortube-Mobile) (Android)를 알리는 한 페이지짜리 사이트예요.
+[Acortube](https://github.com/acortube/Acortube) (Windows · macOS)와 [Acortube Mobile](https://github.com/acortube/Acortube-Mobile) (Android)를 알리는 한 페이지짜리 사이트예요.
 [FORMAT_hyun 소개 사이트](https://format-hyun.github.io)와 같은 픽셀 게임 스타일에, Acortube 앱의 빨강 색을 썼어요.
 
 - `index.html`: 사이트 전체 (HTML, CSS, JS 한 파일)
@@ -18,7 +18,7 @@ python -m http.server 8124
 
 ## 새 버전이 나오면
 
-`index.html`에서 `v0.2.1`을 찾아 바꿔요 (한국어 본문 1곳, 영어 `EN` 사전 1곳).
+`index.html`에서 `v0.3.0`을 찾아 바꿔요 (한국어 본문 1곳, 영어 `EN` 사전 1곳).
 다운로드 버튼은 항상 GitHub Releases의 `latest`로 가서 따로 고칠 필요가 없어요.
 
 ## 트레일러 영상
